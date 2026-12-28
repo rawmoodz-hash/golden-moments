@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <meta name="description" content="A little New Year surprise made with care for Vidisha.">
+  <title>Golden Moments — For Vidisha</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="passwordGate" class="password-gate" role="dialog" aria-modal="true" aria-labelledby="passwordTitle">
+    <form id="passwordForm" class="password-card" autocomplete="off">
+      <div class="welcome-ornament" aria-hidden="true">✦</div>
+      <p class="welcome-kicker">A PRIVATE LITTLE SURPRISE</p>
+      <h2 id="passwordTitle">A little key first</h2>
+      <p class="welcome-subtitle">This page has a small secret. Enter the password to continue.</p>
+      <label class="password-label" for="sitePassword">Password</label>
+      <input id="sitePassword" class="password-input" type="text" inputmode="text" autocomplete="off" placeholder="Enter the secret password" required>
+      <button id="passwordSubmit" class="welcome-button" type="submit">Unlock the surprise <span>♡</span></button>
+      <p id="passwordFeedback" class="password-feedback" aria-live="polite">You have 5 attempts.</p>
+    </form>
+  </div>
+  <div id="welcomeGate" class="welcome-gate" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="welcome-card">
+      <div class="welcome-ornament" aria-hidden="true">✦</div>
+      <p class="welcome-kicker">A LITTLE SOMETHING FOR YOU</p>
+      <h2 id="welcomeTitle">Vidisha</h2>
+      <p class="welcome-subtitle">A small surprise, made with care.</p>
+      <button id="beginSurprise" class="welcome-button" type="button">Explore yourself in me <span>♡</span></button>
+      <p class="welcome-footnote">Take your time. There's no rush.</p>
+    </div>
+  </div>
+  <canvas id="fireworks" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="Golden Moments home"><span>✦</span> GOLDEN MOMENTS</a>
+    <audio id="backgroundMusic" src="assets/music.mp3" preload="auto" loop autoplay></audio>
+  </header>
+
+  <main>
+    <section id="home" class="screen hero active">
+      <div class="eyebrow">A SMALL NEW YEAR SURPRISE · 2027</div>
+      <div class="hero-orbit"><span class="orbit-star">✦</span><span class="orbit-star second">✧</span></div>
+      <p class="kicker">For someone who became important</p>
+      <h1>Vidisha<span class="gold-dot">.</span></h1>
+      <p class="hero-copy">Some moments deserve a little more than a message.<br>So, I made you a tiny corner of the internet.</p>
+      <button class="gold-button" id="discoverButton" type="button" data-go="gift">Discover your surprise <span>↗</span></button>
+      <p class="micro-note">Made with care by Dev</p>
+      <div class="scroll-hint">A LITTLE SOMETHING AWAITS <span>↓</span></div>
+    </section>
+
+    <section id="gift" class="screen section-screen">
+      <div class="section-number">01 / THE SURPRISE</div>
+      <p class="kicker">A gift, just for you</p>
+      <h2 id="giftHeading">A little something<br><em>for you.</em></h2>
+      <p id="giftDescription" class="section-copy">There are three little gifts waiting. You'll discover them one at a time.</p>
+      <div class="gift-progress" aria-label="Gift progress"><span class="progress-dot active"></span><span class="progress-line"></span><span class="progress-dot"></span><span class="progress-line"></span><span class="progress-dot"></span></div>
+      <div id="giftStage" class="gift-stage">
+        <p class="gift-stage-label">GIFT 01 · A FEW WORDS</p>
+        <button id="giftBox" class="gift-box" type="button" aria-label="Open the first gift">
+          <span class="gift-lid"></span><span class="gift-body"></span><span class="gift-ribbon-v"></span><span class="gift-ribbon-h"></span>
+          <span class="gift-bow">∞</span><span class="gift-label">OPEN</span>
+        </button>
+        <p id="giftHint" class="micro-note">Tap the box to unwrap your first surprise ✦</p>
+      </div>
+      <div id="giftReveal" class="gift-reveal hidden" aria-live="polite">
+        <div id="giftRevealIcon" class="gift-reveal-icon">✉</div>
+        <h3 id="giftRevealTitle">A letter for you</h3>
+        <p id="giftRevealText">Some words I've wanted you to read.</p>
+        <button id="giftContinue" class="gold-button" type="button">Open your first gift ↗</button>
+      </div>
+      <p class="gift-note">I don't have a physical gift to give you right now, but this little website is something I could make for you with what I have. I hope you like it. ♡</p>
+    </section>
+
+    <section id="letter" class="screen section-screen">
+      <div class="section-number">02 / A LETTER FOR YOU</div>
+      <p class="kicker">A few words from me</p>
+      <h2>Dear Vidisha,</h2>
+      <p class="section-copy">I wanted to put this somewhere you could come back to whenever you felt like reading it.</p>
+      <div class="letter-frame">
+        <img src="assets/letter.png" alt="A handwritten New Year letter for Vidisha" class="letter-image">
+      </div>
+      <button class="gold-button journey-next" id="letterNext" type="button">Continue to your next gift ↗</button>
+    </section>
+
+    <section id="memories" class="screen section-screen">
+      <div class="section-number">03 / TWO LITTLE MOMENTS</div>
+      <p class="kicker">A couple of scenes from our little world</p>
+      <h2>Just us, <em>somewhere beautiful.</em></h2>
+      <p class="section-copy">No big collection, no pressure to fill a gallery. Just two little snapshots I wanted to keep here.</p>
+      <div class="memory-grid shared-moments-grid">
+        <figure class="memory-card shared-moment-card">
+          <img class="shared-memory-image" src="memory1.jpg" alt="The two of us together on top of the mountains" loading="lazy">
+          <figcaption><strong>Above the clouds.</strong><br>Just us, together on top of the mountains.</figcaption>
+        </figure>
+        <figure class="memory-card shared-moment-card">
+          <img class="shared-memory-image" src="memory2.jpg" alt="The two of us together by the beach" loading="lazy">
+          <figcaption><strong>By the sea.</strong><br>Another little moment, with the waves beside us.</figcaption>
+        </figure>
+      </div>
+      <button class="gold-button journey-next" id="memoriesNext" type="button">There's one more little gift ↗</button>
+    </section>
+
+    <section id="secrets" class="screen section-screen">
+      <div class="section-number">04 / HIDDEN NOTES</div>
+      <p class="kicker">A few things tucked away</p>
+      <h2>Little notes, <em>just because.</em></h2>
+      <p class="section-copy">Tap each golden star to reveal a message.</p>
+      <div class="secret-grid">
+        <button class="secret-star" data-message="I appreciate the way you make even a simple conversation feel worth remembering.">✦<small>01</small></button>
+        <button class="secret-star" data-message="I hope you never forget that your dreams and your happiness matter. Keep making room for both.">✧<small>02</small></button>
+        <button class="secret-star" data-message="One of my favourite things about this unexpected connection is how it began from a completely ordinary hello.">✦<small>03</small></button>
+        <button class="secret-star" data-message="If I ever get something wrong, I hope I can hear you out, apologise properly and learn from it.">✧<small>04</small></button>
+        <button class="secret-star" data-message="Thank you for being part of my 2026. I'm wishing you a bright, peaceful and beautiful 2027. — Dev">★<small>05</small></button>
+      </div>
+      <div id="secretReveal" class="secret-reveal" aria-live="polite">Your hidden notes are waiting.</div>
+      <button class="gold-button journey-next" id="secretsNext" type="button">Open the final surprise ↗</button>
+    </section>
+
+
+    <section id="feelings" class="screen feelings-screen">
+      <img id="feelingsDoodle" class="feelings-doodle" src="assets/heart-doodle.png" alt="A doodle character holding a red heart" aria-hidden="true">
+      <div class="feelings-heart-wrap" aria-hidden="true"><div id="scrollHeart" class="scroll-heart">♥</div></div>
+      <p class="section-number">05 / THE WORDS I WANT YOU TO READ</p>
+      <p class="feelings-scroll-prompt">SCROLL DOWN &amp; READ THIS ALL CAREFULLY</p>
+      <p class="kicker">A little more than a message</p>
+      <h2>Things I never quite<br><em>knew how to say.</em></h2>
+      <p class="feelings-intro">Vidisha, take your time with this. These are my words, my feelings and my way of expressing what you mean to me.</p>
+      <article class="feelings-copy">
+        <p>I keep thinking about how unexpectedly you became such an important part of my days. We met on 1 December in Grand Mobile, and at first it was just a simple meeting in a game. I couldn't have guessed that I would later remember that date so clearly.</p>
+        <p>By the third or fourth day, I noticed that I was looking forward to seeing you, talking with you and hearing about the little things happening in your day. I started remembering our conversations even after they ended. It wasn't one huge moment; it was lots of small ones that slowly began to mean something to me.</p>
+        <p>When I proposed on 14 December, I was trying to be honest about those feelings. Maybe I didn't find the perfect words, and maybe I was nervous, but what I felt was genuine. I care about you, Vidisha. I like getting to know you, discovering the little details that make you who you are, and sharing moments that might seem ordinary to anyone else.</p>
+        <p>Thank you for every conversation, every laugh, every game moment, every little update and every bit of time you've chosen to share with me. Thank you for making space for me in your days. I don't take those moments for granted, and I'm glad our paths crossed.</p>
+        <p>I also want to say I'm sorry. If I ever misunderstood you, overthought something, said something careless, made you uncomfortable or expected more than you were ready to give, I'm genuinely sorry. I never want my feelings to become pressure. You should always feel free to be yourself, have your own space and tell me honestly how you feel. I'll respect that.</p>
+        <p>I admire the person I'm getting to know, not an imaginary perfect version of you. You don't have to be cheerful all the time or have the right words ready. I hope you feel appreciated for simply being yourself. I want to keep learning how to listen better, understand you better and show my care through my actions, not just through pretty sentences on a screen.</p>
+        <p>And here's a tiny, slightly silly thing: if you're reading every word carefully, remember this little phrase — GOLDEN-14-VIDISHA-27. Send it to me yourself on Instagram when you reach it, just so I know you found this little hidden line. No test, no pressure; just a small secret between this page and us. ♡</p>
+        <p>I can't predict the future, but I can be honest about the present: you matter to me, I'm happy I met you, and these memories mean a lot. Whatever shape our connection takes, I hope it stays kind, genuine and comfortable for both of us.</p>
+        <p>And if you ever wonder whether I meant all these words, remember the little details: the first meeting on 1 December, the feelings that grew over those first few days, and the courage I gathered on the 14th. Those dates are special to me because they remind me how unexpectedly someone can become important.</p>
+        <p class="feelings-signoff">Thank you for reading all of this. I hope you felt the care behind every word.<br><strong>— Dev</strong></p>
+      </article>
+      <button class="gold-button journey-next" id="heartWordsNext" type="button">There's one more thing I want to say ↗</button>
+    </section>
+
+    <section id="heartwords" class="screen heartwords-screen">
+      <div class="section-number">06 / WORDS FROM MY HEART</div>
+      <p class="kicker">No more hiding it in paragraphs</p>
+      <h2>Words from<br><em>my heart.</em></h2>
+      <div class="pierced-heart" aria-label="A golden heart pierced by an arrow"><span class="pierce-heart-symbol">♥</span><i class="heart-scar" aria-hidden="true"></i><b class="pierce-arrow" aria-hidden="true"></b></div>
+      <p class="heartwords-name">Vidisha Singh Parmar</p>
+      <p class="heartwords-main">I'm completely into you, Vidisha.</p>
+      <p class="heartwords-copy">I was there for you, I am here for you, and I hope to keep being someone you can count on — with honesty, patience and respect.</p>
+      <p class="heartwords-emphasis">Lovvveeeeee Yoouuuuuuuuu ♡</p>
+      <p class="heartwords-foot">These words are from me, without pressure or expectations. I just wanted you to know.</p>
+      <button class="gold-button journey-next" id="heartwordsNext" type="button">Now, one last wish for you ↗</button>
+    </section>
+
+    <section id="finale" class="screen finale">
+      <div class="section-number">07 / A NEW CHAPTER</div>
+      <p class="kicker">A wish for the year ahead</p>
+      <h2>Happy New Year</h2>
+      <div class="year">2027</div>
+      <p class="final-message">May your days be lighter, your dreams feel closer, and your year be filled with reasons to smile.</p>
+      <p class="final-to">For Vidisha, with care — Dev</p>
+      <p class="gift-note finale-note">I don't have a physical gift to give you right now. This little website is what I could make for you, and I truly hope you like it. ♡</p>
+      <button id="fireworksButton" class="gold-button">Make a little wish ✦</button>
+      <p class="micro-note">The best chapters are still ahead.</p>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Surprise sections">
+    <button data-go="home" aria-label="Home">⌂</button>
+    <button data-go="gift" aria-label="Gift">◇</button>
+    <button data-go="letter" aria-label="Letter">✉</button>
+    <button data-go="memories" aria-label="Memories">▧</button>
+    <button data-go="finale" aria-label="Finale">✦</button>
+  </nav>
+  <div id="endingPopup" class="ending-popup hidden" role="dialog" aria-modal="true" aria-labelledby="endingTitle">
+    <div class="ending-card">
+      <div class="welcome-ornament" aria-hidden="true">✦</div>
+      <p class="welcome-kicker">THE LAST LITTLE NOTE</p>
+      <h2 id="endingTitle">And here, it all ends…</h2>
+      <p class="ending-message">You can visit the person who made this for you. ♡</p>
+      <p class="ending-signature">— Dev</p>
+      <button id="endingClose" class="welcome-button" type="button">Keep this little memory ♡</button>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
+</body>
+</html>
