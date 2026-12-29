@@ -8,6 +8,37 @@
   let finaleTimer = null;
   let currentScreen = "home";
   let giftOpened = false;
+  const PROGRESS_KEY = "goldenMomentsUnlockedSections_v1";
+  const sectionOrder = ["home", "gift", "letter", "memories", "secrets", "feelings", "heartwords", "finale"];
+  const readProgress = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null");
+      return new Set(["home", ...(Array.isArray(saved) ? saved.filter(id => sectionOrder.includes(id)) : [])]);
+    } catch { return new Set(["home"]); }
+  };
+  const unlockedSections = readProgress();
+  const saveProgress = () => { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify([...unlockedSections])); } catch {} };
+  const navButtons = $$('[data-go]');
+  function updateNavigation() {
+    navButtons.forEach(button => {
+      const id = button.dataset.go;
+      const locked = !unlockedSections.has(id);
+      button.classList.toggle("nav-locked", locked);
+      button.classList.toggle("nav-unlocked", !locked);
+      button.setAttribute("aria-disabled", String(locked));
+      button.dataset.locked = String(locked);
+      if (button.closest(".bottom-nav")) {
+        const label = button.getAttribute("aria-label") || id;
+        button.title = locked ? `${label} — locked` : label;
+      }
+    });
+  }
+  function unlockSection(id) {
+    if (!sectionOrder.includes(id)) return;
+    unlockedSections.add(id);
+    saveProgress();
+    updateNavigation();
+  }
 
   function showToast(message) {
     if (!toast) return;
@@ -23,17 +54,24 @@
       showToast("That part of the surprise is still being prepared.");
       return;
     }
+    if (!unlockedSections.has(id)) {
+      const labels = {gift:"the first gift",letter:"the letter",memories:"the memories",secrets:"the hidden notes",feelings:"the words I want you to read",heartwords:"the words from my heart",finale:"the New Year wish"};
+      showToast(`This surprise is still tucked away. Explore the current part to unlock ${labels[id] || "the next part"}.`);
+      return;
+    }
     screens.forEach(screen => screen.classList.toggle("active", screen === target));
     currentScreen = id;
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     if (id === "finale") {
       burst(150);
-      if (!finaleTimer) finaleTimer = setInterval(() => burst(45), 1900);
+      if (!finaleTimer && pageVisible) finaleTimer = setInterval(() => burst(36), 2600);
     } else if (finaleTimer) {
       clearInterval(finaleTimer);
       finaleTimer = null;
     }
   }
+
+  updateNavigation();
 
   // Five-attempt password gate. The attempt counter is stored in this browser's localStorage.
   // This is a casual privacy screen only: client-side passwords can be bypassed by a technical visitor.
@@ -80,20 +118,174 @@
     }
   });
 
-  // Welcome gate: the visitor deliberately starts the experience and unlocks music.
+  // Local music player. The first track is loaded and played directly inside
+  // the welcome-button click handler so browser user-gesture permissions apply.
   const welcomeGate = $("#welcomeGate");
   const beginButton = $("#beginSurprise");
   const music = $("#backgroundMusic");
-  async function beginExperience() {
-    welcomeGate?.classList.add("welcome-gate-leaving");
-    if (music) {
-      try { music.volume = 0.42; await music.play(); }
-      catch (error) { /* The experience still works if the browser blocks playback. */ }
+  const musicToggle = $("#musicToggle");
+  const musicToggleIcon = $("#musicToggleIcon");
+  const musicState = $("#musicState");
+  const musicPlaylist = ["assets/music.mp3", "assets/music2.mp3"];
+  let currentTrackIndex = 0;
+  let experienceStarted = false;
+  let visualizerFrame = 0;
+  const visualizerCanvas = $("#musicVisualizer");
+  const visualizerCtx = visualizerCanvas?.getContext("2d");
+
+  function currentTrackPath() {
+    return musicPlaylist[currentTrackIndex] || musicPlaylist[0];
+  }
+  function resolvedTrackUrl(path=currentTrackPath()) {
+    // document.baseURI makes this work at both domain root and GitHub project pages.
+    return new URL(path, document.baseURI).href;
+  }
+  function setMusicTrack(index) {
+    if (!music) return;
+    currentTrackIndex = (index + musicPlaylist.length) % musicPlaylist.length;
+    const nextUrl = resolvedTrackUrl();
+    if (music.src !== nextUrl) {
+      music.src = nextUrl;
+      music.load();
     }
+    if (musicState) musicState.textContent = "LOADING";
+  }
+  function updateMusicUI() {
+    const playing = !!music && !music.paused && !music.ended;
+    if (musicToggle) {
+      musicToggle.disabled = !experienceStarted;
+      musicToggle.setAttribute("aria-label", playing ? "Pause music" : "Play music");
+      musicToggle.title = playing ? "Pause music" : "Play music";
+    }
+    if (musicToggleIcon) musicToggleIcon.textContent = playing ? "Ⅱ" : "▶";
+    if (musicState && (playing || music?.paused)) musicState.textContent = playing ? "PLAYING" : (experienceStarted ? "PAUSED" : "READY");
+  }
+  function stopVisualizer() {
+    if (visualizerFrame) cancelAnimationFrame(visualizerFrame);
+    visualizerFrame = 0;
+    if (visualizerCtx && visualizerCanvas) {
+      const w = visualizerCanvas.clientWidth || 150;
+      const h = visualizerCanvas.clientHeight || 24;
+      visualizerCtx.clearRect(0, 0, w, h);
+    }
+  }
+  function resizeVisualizer() {
+    if (!visualizerCanvas || !visualizerCtx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(100, visualizerCanvas.clientWidth || 150);
+    const h = Math.max(18, visualizerCanvas.clientHeight || 24);
+    visualizerCanvas.width = Math.floor(w * dpr);
+    visualizerCanvas.height = Math.floor(h * dpr);
+    visualizerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function startVisualizer() {
+    if (!visualizerCtx || !visualizerCanvas || visualizerFrame || music?.paused || document.hidden) return;
+    resizeVisualizer();
+    const draw = timestamp => {
+      if (!music || music.paused || document.hidden) { stopVisualizer(); return; }
+      const w = visualizerCanvas.clientWidth || 150;
+      const h = visualizerCanvas.clientHeight || 24;
+      const bars = 22;
+      const gap = 2;
+      const barW = (w - gap * (bars - 1)) / bars;
+      visualizerCtx.clearRect(0, 0, w, h);
+      for (let i = 0; i < bars; i++) {
+        const waveA = Math.abs(Math.sin(timestamp * 0.004 + i * 0.55));
+        const waveB = Math.abs(Math.sin(timestamp * 0.0021 - i * 0.31));
+        const level = 0.12 + 0.88 * (waveA * 0.68 + waveB * 0.32);
+        const barH = 3 + level * (h - 5);
+        visualizerCtx.fillStyle = `rgba(231,197,104,${0.42 + level * 0.55})`;
+        visualizerCtx.fillRect(i * (barW + gap), (h - barH) / 2, barW, barH);
+      }
+      visualizerFrame = requestAnimationFrame(draw);
+    };
+    visualizerFrame = requestAnimationFrame(draw);
+  }
+  function playbackFailed(error) {
+    stopVisualizer();
+    updateMusicUI();
+    const code = music?.error?.code;
+    const path = currentTrackPath();
+    if (musicState) {
+      if (code === 4) musicState.textContent = "CHECK MUSIC FILE";
+      else if (code === 2) musicState.textContent = "NETWORK ERROR";
+      else if (code === 3) musicState.textContent = "AUDIO FILE ERROR";
+      else musicState.textContent = "TAP ▶ TO RETRY";
+      musicState.title = `Could not load ${path}. Expected URL: ${resolvedTrackUrl(path)}`;
+    }
+    console.error("Golden Moments audio playback failed.", {
+      path,
+      resolvedUrl: resolvedTrackUrl(path),
+      mediaErrorCode: code || null,
+      error: error || null
+    });
+  }
+  function playCurrentTrack() {
+    if (!music) {
+      if (musicState) musicState.textContent = "AUDIO ELEMENT MISSING";
+      return;
+    }
+    // Intentionally call play() immediately, without awaiting or doing async work first.
+    const playPromise = music.play();
+    if (musicState) { musicState.textContent = "LOADING"; musicState.title = `Loading ${currentTrackPath()}`; }
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise.then(() => {
+        updateMusicUI();
+        startVisualizer();
+      }).catch(playbackFailed);
+    }
+  }
+  music?.addEventListener("playing", () => {
+    if (musicState) musicState.textContent = "PLAYING";
+    updateMusicUI();
+    startVisualizer();
+  });
+  music?.addEventListener("pause", () => {
+    stopVisualizer();
+    updateMusicUI();
+  });
+  music?.addEventListener("waiting", () => {
+    if (musicState) musicState.textContent = "BUFFERING";
+  });
+  music?.addEventListener("error", () => {
+    playbackFailed(music.error || null);
+  });
+  music?.addEventListener("ended", () => {
+    // Advance from music.mp3 to music2.mp3, then repeat the two-track playlist.
+    setMusicTrack(currentTrackIndex + 1);
+    playCurrentTrack();
+  });
+  musicToggle?.addEventListener("click", () => {
+    if (!experienceStarted || !music) return;
+    if (music.paused) playCurrentTrack();
+    else music.pause();
+  });
+  window.addEventListener("resize", resizeVisualizer, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopVisualizer();
+    else if (music && !music.paused) startVisualizer();
+  });
+
+  function beginExperience() {
+    if (experienceStarted) return;
+    experienceStarted = true;
+    if (musicToggle) musicToggle.disabled = false;
+    if (music) {
+      music.volume = 0.42;
+      setMusicTrack(0);
+      // This call occurs synchronously in the exact Explore button click gesture.
+      playCurrentTrack();
+    } else if (musicState) {
+      musicState.textContent = "AUDIO ELEMENT MISSING";
+    }
+    welcomeGate?.classList.add("welcome-gate-leaving");
     setTimeout(() => welcomeGate?.classList.add("hidden"), 650);
     burst(85);
   }
   beginButton?.addEventListener("click", beginExperience);
+  updateMusicUI();
+  resizeVisualizer();
+
   // A gentle pulse draws attention if the opening button is left untouched.
   const pulseTimer = setInterval(() => {
     if (welcomeGate && !welcomeGate.classList.contains("hidden")) {
@@ -102,6 +294,9 @@
       beginButton?.classList.add("attention-pop");
     } else clearInterval(pulseTimer);
   }, 5200);
+
+  // The first section becomes available only after the visitor chooses to discover it.
+  $("#discoverButton")?.addEventListener("click", () => unlockSection("gift"));
 
   // Navigation for the persistent navigation bar and other intentional links.
   document.addEventListener("click", event => {
@@ -130,21 +325,94 @@
       giftReveal?.classList.add("gift-reveal-show");
     }, 650);
   });
-  giftContinue?.addEventListener("click", () => go("letter"));
-  $("#letterNext")?.addEventListener("click", () => go("memories"));
-  $("#memoriesNext")?.addEventListener("click", () => go("secrets"));
-  $("#secretsNext")?.addEventListener("click", () => go("feelings"));
-  $("#heartWordsNext")?.addEventListener("click", () => go("heartwords"));
-  $("#heartwordsNext")?.addEventListener("click", () => go("finale"));
+  giftContinue?.addEventListener("click", () => { unlockSection("letter"); go("letter"); });
+  $("#letterNext")?.addEventListener("click", () => { unlockSection("memories"); go("memories"); });
+  $("#memoriesNext")?.addEventListener("click", () => { unlockSection("secrets"); go("secrets"); });
 
-  $$(".secret-star").forEach(button => button.addEventListener("click", () => {
+  const secretStars = $$(".secret-star");
+  const secretsNext = $("#secretsNext");
+  function updateSecretProgress() {
+    const found = secretStars.filter(button => button.classList.contains("found")).length;
+    if (secretsNext) {
+      secretsNext.disabled = found !== secretStars.length;
+      secretsNext.textContent = found === secretStars.length ? "Open the final surprise ↗" : `Find all ${secretStars.length} hidden notes (${found}/${secretStars.length})`;
+    }
+  }
+  updateSecretProgress();
+  secretStars.forEach(button => button.addEventListener("click", () => {
+    if (button.classList.contains("found")) return;
     button.classList.add("found");
     const message = button.dataset.message || "A little thought, just for you.";
     showToast(message);
     const reveal = $("#secretReveal");
     if (reveal) reveal.textContent = message;
     burst(22);
+    updateSecretProgress();
   }));
+  secretsNext?.addEventListener("click", () => {
+    if (secretStars.some(button => !button.classList.contains("found"))) return;
+    unlockSection("feelings");
+    go("feelings");
+  });
+  const heartWordsNextButton = $("#heartWordsNext");
+  if (heartWordsNextButton) heartWordsNextButton.disabled = true;
+  heartWordsNextButton?.addEventListener("click", () => {
+    if (heartWordsNextButton.disabled) return;
+    unlockSection("heartwords");
+    go("heartwords");
+  });
+  $("#heartwordsNext")?.addEventListener("click", () => { unlockSection("finale"); go("finale"); });
+
+  // Sealed envelope: opens locally with a gentle reveal.
+  const envelopeButton = $("#envelopeButton");
+  const envelopeLetter = $("#envelopeLetter");
+  envelopeButton?.addEventListener("click", () => {
+    const opened = envelopeButton.getAttribute("aria-expanded") === "true";
+    envelopeButton.setAttribute("aria-expanded", String(!opened));
+    envelopeButton.classList.toggle("opened", !opened);
+    envelopeLetter?.classList.toggle("hidden", opened);
+    if (!opened) burst(28);
+  });
+
+  // Wish storage is strictly local to this browser/device. No network request or Supabase write.
+  const WISH_KEY = "goldenMoments2027LocalWish";
+  const wishForm = $("#wishForm");
+  const wishInput = $("#wishInput");
+  const wishSaved = $("#wishSaved");
+  const wishStatus = $("#wishStatus");
+  const wishClear = $("#wishClear");
+  function showSavedWish(value) {
+    if (!wishSaved || !wishClear || !wishInput) return;
+    wishSaved.textContent = value;
+    wishSaved.classList.remove("hidden");
+    wishClear.classList.remove("hidden");
+    wishInput.value = value;
+    if (wishStatus) wishStatus.textContent = "Saved only in this browser on this device. It is not sent to Dev, and Dev cannot read or interact with it.";
+  }
+  try {
+    const existingWish = localStorage.getItem(WISH_KEY);
+    if (existingWish) showSavedWish(existingWish);
+  } catch {}
+  wishForm?.addEventListener("submit", event => {
+    event.preventDefault();
+    const value = wishInput?.value.trim();
+    if (!value) return;
+    try {
+      localStorage.setItem(WISH_KEY, value);
+      showSavedWish(value);
+      showToast("Your wish is saved privately on this device. ✦");
+      burst(24);
+    } catch {
+      if (wishStatus) wishStatus.textContent = "This browser couldn't save the wish locally. You can still keep it written here while this page stays open.";
+    }
+  });
+  wishClear?.addEventListener("click", () => {
+    try { localStorage.removeItem(WISH_KEY); } catch {}
+    if (wishInput) wishInput.value = "";
+    wishSaved?.classList.add("hidden");
+    wishClear.classList.add("hidden");
+    if (wishStatus) wishStatus.textContent = "Cleared from this browser. This wish was never sent to Dev.";
+  });
 
   const endingPopup = $("#endingPopup");
   $("#fireworksButton")?.addEventListener("click", () => {
@@ -162,7 +430,13 @@
   function updateScrollHeart() {
     if (!feelingsSection || !feelingsSection.classList.contains("active")) { scrollTicking = false; return; }
     const rect = feelingsSection.getBoundingClientRect();
-    const travelled = Math.max(0, Math.min(1, (-rect.top) / Math.max(1, feelingsSection.scrollHeight - innerHeight)));
+    const maxScroll = Math.max(1, feelingsSection.scrollHeight - innerHeight);
+    const travelled = Math.max(0, Math.min(1, (-rect.top) / maxScroll));
+    const reachedEnd = travelled >= 0.94 || (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 80);
+    if (heartWordsNextButton) {
+      heartWordsNextButton.disabled = !reachedEnd;
+      heartWordsNextButton.textContent = reachedEnd ? "There's one more thing I want to say ↗" : "Keep reading to reveal the next surprise ↓";
+    }
     if (scrollHeart) {
       const scale = 1.12 - travelled * .82;
       const opacity = 1 - travelled * .28;
@@ -182,50 +456,81 @@
   const heartWordsNext = $("#heartWordsNext");
   heartWordsNext?.addEventListener("click", () => burst(55));
 
-  // Canvas fireworks: glowing golden bursts with visible trails.
+  // Canvas fireworks: visibility-aware, bounded and idle when no particles remain.
   const canvas = $("#fireworks");
-  const ctx = canvas?.getContext("2d");
+  const ctx = canvas?.getContext("2d", { alpha: true });
   let particles = [];
   let lastFrame = 0;
+  let animationFrame = 0;
+  const MAX_PARTICLES = 420;
+  let pageVisible = !document.hidden;
+
   function resize() {
     if (!canvas || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.floor(innerWidth * dpr);
     canvas.height = Math.floor(innerHeight * dpr);
     canvas.style.width = innerWidth + "px";
     canvas.style.height = innerHeight + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", resize, { passive: true });
   resize();
 
-  function burst(count=80) {
-    if (!ctx) return;
+  function stopFireworks(clear = true) {
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
+    lastFrame = 0;
+    if (clear) particles = [];
+    if (ctx && canvas) ctx.clearRect(0, 0, innerWidth, innerHeight);
+    if (finaleTimer) { clearInterval(finaleTimer); finaleTimer = null; }
+  }
+  function scheduleFrame() {
+    if (!animationFrame && pageVisible && particles.length) animationFrame = requestAnimationFrame(frame);
+  }
+  function burst(count = 80) {
+    if (!ctx || !pageVisible) return;
+    const amount = Math.min(55, Math.max(1, count));
     const groups = Math.max(1, Math.ceil(count / 42));
-    for (let group=0; group<groups; group++) {
+    for (let group = 0; group < groups; group++) {
       const x = innerWidth * (.12 + Math.random() * .76);
       const y = innerHeight * (.12 + Math.random() * .48);
-      const amount = Math.min(55, count);
-      for (let i=0; i<amount; i++) {
+      for (let i = 0; i < amount && particles.length < MAX_PARTICLES; i++) {
         const angle = (Math.PI * 2 * i / amount) + Math.random() * .15;
         const speed = 1.1 + Math.random() * 3.8;
-        particles.push({x,y,px:x,py:y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:48+Math.random()*42,max:90,size:.8+Math.random()*2.1,color:Math.random()>.18?`hsl(${42+Math.random()*9}, 82%, ${62+Math.random()*22}%)`:"#fff4cf"});
+        particles.push({ x, y, px: x, py: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 48 + Math.random() * 42, max: 90, size: .8 + Math.random() * 2.1, color: Math.random() > .18 ? `hsl(${42 + Math.random() * 9}, 82%, ${62 + Math.random() * 22}%)` : "#fff4cf" });
       }
     }
+    scheduleFrame();
   }
-  function frame(timestamp=0) {
-    if (!ctx) return;
-    const delta = Math.min(2, (timestamp-lastFrame)/16.67 || 1);
+  function frame(timestamp = 0) {
+    animationFrame = 0;
+    if (!ctx || !pageVisible || document.hidden) { stopFireworks(true); return; }
+    const delta = Math.min(2, (timestamp - lastFrame) / 16.67 || 1);
     lastFrame = timestamp;
-    ctx.clearRect(0,0,innerWidth,innerHeight);
-    particles = particles.filter(p => p.life > 0);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const alive = [];
     for (const p of particles) {
-      p.px=p.x; p.py=p.y; p.x+=p.vx*delta; p.y+=p.vy*delta; p.vy+=.025*delta; p.vx*=.993; p.vy*=.993; p.life-=delta;
-      ctx.globalAlpha=Math.max(0,p.life/p.max); ctx.strokeStyle=p.color; ctx.lineWidth=p.size; ctx.beginPath(); ctx.moveTo(p.px,p.py); ctx.lineTo(p.x,p.y); ctx.stroke();
-      ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.size*.7,0,Math.PI*2); ctx.fill();
+      p.px = p.x; p.py = p.y; p.x += p.vx * delta; p.y += p.vy * delta;
+      p.vy += .025 * delta; p.vx *= .993; p.vy *= .993; p.life -= delta;
+      if (p.life <= 0) continue;
+      alive.push(p);
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.strokeStyle = p.color; ctx.lineWidth = p.size; ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * .7, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.globalAlpha=1; requestAnimationFrame(frame);
+    particles = alive;
+    ctx.globalAlpha = 1;
+    if (particles.length) scheduleFrame();
+    else lastFrame = 0;
   }
-  requestAnimationFrame(frame);
+  document.addEventListener("visibilitychange", () => {
+    pageVisible = !document.hidden;
+    stopFireworks(true);
+    if (pageVisible && currentScreen === "finale") finaleTimer = setInterval(() => burst(36), 2600);
+  });
+  window.addEventListener("pagehide", () => { pageVisible = false; stopFireworks(true); });
+  window.addEventListener("pageshow", () => { pageVisible = !document.hidden; stopFireworks(true); });
+
   setTimeout(() => { if (currentScreen === "home") burst(36); }, 900);
 })();

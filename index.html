@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=audio-fix-3">
 </head>
 <body>
   <div id="passwordGate" class="password-gate" role="dialog" aria-modal="true" aria-labelledby="passwordTitle">
@@ -36,10 +36,11 @@
   </div>
   <canvas id="fireworks" aria-hidden="true"></canvas>
   <div class="grain" aria-hidden="true"></div>
+  <div id="musicDock" class="music-dock" aria-label="Background music player"><button id="musicToggle" class="music-toggle" type="button" aria-label="Play music" title="Play music" disabled><span id="musicToggleIcon" aria-hidden="true">▶</span></button><div class="music-dock-copy"><span class="music-dock-label">NOW PLAYING</span><canvas id="musicVisualizer" class="music-visualizer" aria-hidden="true"></canvas></div><span id="musicState" class="music-state" role="status" aria-live="polite">READY</span></div>
 
   <header class="topbar">
     <a class="brand" href="#home" aria-label="Golden Moments home"><span>✦</span> GOLDEN MOMENTS</a>
-    <audio id="backgroundMusic" src="assets/music.mp3" preload="auto" loop autoplay></audio>
+    <audio id="backgroundMusic" preload="none" playsinline hidden></audio>
   </header>
 
   <main>
@@ -48,7 +49,7 @@
       <div class="hero-orbit"><span class="orbit-star">✦</span><span class="orbit-star second">✧</span></div>
       <p class="kicker">For someone who became important</p>
       <h1>Vidisha<span class="gold-dot">.</span></h1>
-      <p class="hero-copy">Some moments deserve a little more than a message.<br>So, I made you a tiny corner of the internet.</p>
+      <p class="hero-copy">Some moments deserve a little more than a message.<br>So, I made you a tiny surprise corner of the internet.</p>
       <button class="gold-button" id="discoverButton" type="button" data-go="gift">Discover your surprise <span>↗</span></button>
       <p class="micro-note">Made with care by Dev</p>
       <div class="scroll-hint">A LITTLE SOMETHING AWAITS <span>↓</span></div>
@@ -154,7 +155,7 @@
       <p class="heartwords-name">Vidisha Singh Parmar</p>
       <p class="heartwords-main">I'm completely into you, Vidisha.</p>
       <p class="heartwords-copy">I was there for you, I am here for you, and I hope to keep being someone you can count on — with honesty, patience and respect.</p>
-      <p class="heartwords-emphasis">Lovvveeeeee Yoouuuuuuuuu ♡</p>
+      <p class="heartwords-emphasis">Lovvveeeeeee Yoouuuuuuuuu ♡</p>
       <p class="heartwords-foot">These words are from me, without pressure or expectations. I just wanted you to know.</p>
       <button class="gold-button journey-next" id="heartwordsNext" type="button">Now, one last wish for you ↗</button>
     </section>
@@ -167,30 +168,61 @@
       <p class="final-message">May your days be lighter, your dreams feel closer, and your year be filled with reasons to smile.</p>
       <p class="final-to">For Vidisha, with care — Dev</p>
       <p class="gift-note finale-note">I don't have a physical gift to give you right now. This little website is what I could make for you, and I truly hope you like it. ♡</p>
+
+      <section class="finale-extras" aria-label="A few final surprises">
+        <div class="sealed-envelope-card">
+          <p class="extra-kicker">ONE LAST LITTLE THING</p>
+          <h3>A note, sealed just for you.</h3>
+          <button id="envelopeButton" class="sealed-envelope" type="button" aria-expanded="false" aria-controls="envelopeLetter">
+            <span class="envelope-flap" aria-hidden="true"></span><span class="envelope-seal" aria-hidden="true">♡</span><span class="envelope-label">OPEN WHEN YOU'RE READY</span>
+          </button>
+          <article id="envelopeLetter" class="envelope-letter hidden" aria-live="polite">
+            <p>Dear Vidisha,</p>
+            <p>If you've reached this little note, I hope the whole surprise made you feel appreciated. Thank you for being part of my year and for the moments we've shared. I hope 2027 brings you peace, laughter, new experiences and plenty of reasons to be proud of yourself.</p>
+            <p>Keep being you, and take good care of yourself.</p><p class="envelope-signoff">— Dev ♡</p>
+          </article>
+        </div>
+
+        <div class="wish-card">
+          <p class="extra-kicker">A WISH FOR YOUR YEAR</p>
+          <h3>Leave a little wish for 2027.</h3>
+          <p class="wish-intro">Write something you hope to make happen this year.</p>
+          <form id="wishForm" class="wish-form">
+            <label for="wishInput">Your wish</label>
+            <textarea id="wishInput" maxlength="240" rows="3" placeholder="I hope this year brings…" required></textarea>
+            <button class="gold-button" type="submit">Save my wish ✦</button>
+          </form>
+          <p id="wishStatus" class="wish-status" aria-live="polite">This wish is saved only in this browser on this device. It is not sent to Dev, and Dev cannot read or interact with it.</p>
+          <div id="wishSaved" class="wish-saved hidden" aria-live="polite"></div>
+          <button id="wishClear" class="wish-clear hidden" type="button">Clear this wish</button>
+        </div>
+      </section>
       <button id="fireworksButton" class="gold-button">Make a little wish ✦</button>
       <p class="micro-note">The best chapters are still ahead.</p>
     </section>
   </main>
 
   <nav class="bottom-nav" aria-label="Surprise sections">
-    <button data-go="home" aria-label="Home">⌂</button>
-    <button data-go="gift" aria-label="Gift">◇</button>
-    <button data-go="letter" aria-label="Letter">✉</button>
-    <button data-go="memories" aria-label="Memories">▧</button>
-    <button data-go="finale" aria-label="Finale">✦</button>
+    <button data-go="home" aria-label="Home" title="Home">⌂</button>
+    <button data-go="gift" aria-label="Gift" title="Gift" aria-disabled="true">◇</button>
+    <button data-go="letter" aria-label="Letter" title="Letter" aria-disabled="true">✉</button>
+    <button data-go="memories" aria-label="Memories" title="Memories" aria-disabled="true">▧</button>
+    <button data-go="secrets" aria-label="Hidden notes" title="Hidden notes" aria-disabled="true">✧</button>
+    <button data-go="feelings" aria-label="Feelings" title="Feelings" aria-disabled="true">♥</button>
+    <button data-go="heartwords" aria-label="Words from my heart" title="Words from my heart" aria-disabled="true">♡</button>
+    <button data-go="finale" aria-label="Finale" title="Finale" aria-disabled="true">✦</button>
   </nav>
   <div id="endingPopup" class="ending-popup hidden" role="dialog" aria-modal="true" aria-labelledby="endingTitle">
     <div class="ending-card">
       <div class="welcome-ornament" aria-hidden="true">✦</div>
       <p class="welcome-kicker">THE LAST LITTLE NOTE</p>
-      <h2 id="endingTitle">And here, it all ends…</h2>
+      <h2 id="endingTitle">And here, it all ends… I made this with my internal heart ;)</h2>
       <p class="ending-message">You can visit the person who made this for you. ♡</p>
       <p class="ending-signature">— Dev</p>
       <button id="endingClose" class="welcome-button" type="button">Keep this little memory ♡</button>
     </div>
-    <!-- deployment test -->
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="script.js"></script>
+  <script src="script.js?v=audio-fix-3"></script>
 </body>
 </html>
