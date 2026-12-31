@@ -66,15 +66,14 @@
     screens.forEach(screen => screen.classList.toggle("active", screen === target));
     currentScreen = id;
     previousScreenWasQuestion = wasQuestionScreen;
-    // Keep the question scene silent. Resume only if music was playing before entering it.
+    // Let the music continue during the opening beat of the question scene.
+    // It pauses only after the first YES button has completed its 1-second fall.
     if (id === "question") {
-      window.dispatchEvent(new Event("golden:question-enter"));
       questionMusicWasPlaying = !!music && !music.paused;
       questionMusicPreviousVolume = music ? music.volume : 0.42;
-      if (music) { music.pause(); music.volume = 0; }
-      stopVisualizer();
-      if (musicState) musicState.textContent = "MUTED FOR THIS SCENE";
-      if (musicToggle) { musicToggle.disabled = true; musicToggle.setAttribute("aria-label", "Music paused for this scene"); musicToggle.title = "Music paused for this scene"; }
+      window.dispatchEvent(new Event("golden:question-enter"));
+      if (musicState) musicState.textContent = questionMusicWasPlaying ? "PLAYING — UNTIL YES FALLS" : "PAUSED";
+      if (musicToggle) { musicToggle.disabled = true; musicToggle.setAttribute("aria-label", "Music pauses after the YES button falls"); musicToggle.title = "Music pauses after the YES button falls"; }
     } else if (previousScreenWasQuestion) {
       if (music) music.volume = questionMusicPreviousVolume;
       if (questionMusicWasPlaying && experienceStarted) playCurrentTrack();
@@ -492,6 +491,13 @@
     yesChoice.classList.add("button-falls-and-stays");
     // The fallen YES remains visible as a separate, disabled button on the floor.
     yesChoice.disabled = true;
+    // Pause exactly when the 1-second fall animation has finished, not on screen entry.
+    questionLater(() => {
+      if (currentScreen !== "question") return;
+      if (music) { music.pause(); music.volume = 0; }
+      stopVisualizer();
+      if (musicState) musicState.textContent = "PAUSED FOR THIS SCENE";
+    }, 1000);
     questionLater(() => {
       doodleScene?.classList.add("doodle-arrives", "doodle-crying");
       sayDoodle("how did it fall T-T!!..... too much pain these days :(", "crying");
