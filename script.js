@@ -479,6 +479,11 @@
     doodleDialogue.textContent = message;
     doodleDialogue.className = `doodle-dialogue show ${mood}`.trim();
   }
+  function hideDoodleDialogue() {
+    if (!doodleDialogue) return;
+    doodleDialogue.classList.remove("show", "crying", "mischief");
+    doodleDialogue.textContent = "";
+  }
   yesChoice?.addEventListener("click", () => {
     if (questionAnswered) return;
     questionAnswered = true;
@@ -520,13 +525,13 @@
       }
       doodleScene?.classList.remove("doodle-typing");
       sayDoodle("I fixed it for you :)", "mischief");
-      questionLater(() => { if (doodleDialogue) doodleDialogue.classList.remove("show"); }, 10800);
+      questionLater(hideDoodleDialogue, 10800);
     }, 8800);
   });
   noChoice?.addEventListener("click", () => {
     if (noChoice.classList.contains("hacked-to-yes")) {
       noChoice.disabled = true;
-      sayDoodle("", "");
+      hideDoodleDialogue();
       finishQuestionScene("Damnn, Dev will become water at this point : ))");
       return;
     }
