@@ -9,7 +9,7 @@
   let currentScreen = "home";
   let giftOpened = false;
   const PROGRESS_KEY = "goldenMomentsUnlockedSections_v1";
-  const sectionOrder = ["home", "gift", "letter", "memories", "secrets", "feelings", "heartwords", "finale"];
+  const sectionOrder = ["home", "gift", "letter", "memories", "secrets", "feelings", "heartwords", "message", "finale"];
   const readProgress = () => {
     try {
       const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null");
@@ -55,7 +55,7 @@
       return;
     }
     if (!unlockedSections.has(id)) {
-      const labels = {gift:"the first gift",letter:"the letter",memories:"the memories",secrets:"the hidden notes",feelings:"the words I want you to read",heartwords:"the words from my heart",finale:"the New Year wish"};
+      const labels = {gift:"the first gift",letter:"the letter",memories:"the memories",secrets:"the hidden notes",feelings:"the words I want you to read",heartwords:"the words from my heart",message:"the message for Dev",finale:"the New Year wish"};
       showToast(`This surprise is still tucked away. Explore the current part to unlock ${labels[id] || "the next part"}.`);
       return;
     }
@@ -361,7 +361,49 @@
     unlockSection("heartwords");
     go("heartwords");
   });
-  $("#heartwordsNext")?.addEventListener("click", () => { unlockSection("finale"); go("finale"); });
+  $("#heartwordsNext")?.addEventListener("click", () => { unlockSection("message"); go("message"); });
+  $("#messageNext")?.addEventListener("click", () => { unlockSection("finale"); go("finale"); });
+
+  // Private message form: sends only the message text. Timestamp is added server-side.
+  const MESSAGE_ENDPOINT = "https://script.google.com/macros/s/AKfycbxaJ2beUvTfKY3y-XbikKwQThGvZgRx8IRt2NTKZMVG95Ztcxoe1ETwMo3qGgfUtVarqw/exec";
+  const messageForm = $("#messageForm");
+  const visitorMessage = $("#visitorMessage");
+  const messageStatus = $("#messageStatus");
+  const sendMessageButton = $("#sendMessage");
+  const messageWebsite = $("#messageWebsite");
+  messageForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const message = visitorMessage?.value.trim() || "";
+    if (messageWebsite?.value) return; // quiet honeypot for basic bot filtering
+    if (!message || message.length > 1000) {
+      if (messageStatus) messageStatus.textContent = "Please write a message (up to 1,000 characters).";
+      return;
+    }
+    const now = Date.now();
+    let lastSent = 0;
+    try { lastSent = Number(localStorage.getItem("goldenMomentsLastMessageSent") || 0); } catch {}
+    if (now - lastSent < 30000) {
+      if (messageStatus) messageStatus.textContent = "Please wait a little before sending another message.";
+      return;
+    }
+    if (sendMessageButton) { sendMessageButton.disabled = true; sendMessageButton.textContent = "Sending…"; }
+    if (messageStatus) messageStatus.textContent = "Sending your message…";
+    try {
+      await fetch(MESSAGE_ENDPOINT, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ message })
+      });
+      try { localStorage.setItem("goldenMomentsLastMessageSent", String(now)); } catch {}
+      if (visitorMessage) visitorMessage.value = "";
+      if (messageStatus) messageStatus.textContent = "Your message has been sent to Dev's message inbox ♡";
+    } catch (error) {
+      if (messageStatus) messageStatus.textContent = "Couldn't send it just now. Please check your connection and try again.";
+    } finally {
+      if (sendMessageButton) { sendMessageButton.disabled = false; sendMessageButton.textContent = "Send a little message ♡"; }
+    }
+  });
 
   // Sealed envelope: opens locally with a gentle reveal.
   const envelopeButton = $("#envelopeButton");

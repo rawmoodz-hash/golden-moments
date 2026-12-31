@@ -173,8 +173,26 @@
       <button class="gold-button journey-next" id="heartwordsNext" type="button">Now, one last wish for you ↗</button>
     </section>
 
+    <section id="message" class="screen message-screen">
+      <div class="section-number">07 / A NOTE TO DEV</div>
+      <p class="kicker">A little space for your words</p>
+      <h2>Something you want<br><em>me to know?</em></h2>
+      <p class="message-lead">You can leave me a little secret message here — anything you feel like saying, big or small.</p>
+      <div class="message-to-dev-card">
+        <p class="extra-kicker">JUST BETWEEN YOU & DEV</p>
+        <form id="messageForm" class="private-message-form">
+          <label for="visitorMessage">Your message</label>
+          <textarea id="visitorMessage" name="message" maxlength="1000" rows="5" placeholder="Write anything you'd like to tell me…" required></textarea>
+          <label class="message-honeypot" aria-hidden="true">Leave this empty<input id="messageWebsite" type="text" tabindex="-1" autocomplete="off"></label>
+          <button class="gold-button" id="sendMessage" type="submit">Send a little message ♡</button>
+        </form>
+        <p id="messageStatus" class="message-status" role="status" aria-live="polite">Your message will be sent to Dev and saved with its timestamp in his private Google Sheet. No device information is collected.</p>
+      </div>
+      <button class="gold-button journey-next" id="messageNext" type="button">Now, one last wish for you ↗</button>
+    </section>
+
     <section id="finale" class="screen finale">
-      <div class="section-number">07 / A NEW CHAPTER</div>
+      <div class="section-number">08 / A NEW CHAPTER</div>
       <p class="kicker">A wish for the year ahead</p>
       <h2>Happy New Year</h2>
       <div class="year">2027</div>
@@ -223,6 +241,7 @@
     <button data-go="secrets" aria-label="Hidden notes" title="Hidden notes" aria-disabled="true">✧</button>
     <button data-go="feelings" aria-label="Feelings" title="Feelings" aria-disabled="true">♥</button>
     <button data-go="heartwords" aria-label="Words from my heart" title="Words from my heart" aria-disabled="true">♡</button>
+    <button data-go="message" aria-label="Message for Dev" title="Message for Dev" aria-disabled="true">✉</button>
     <button data-go="finale" aria-label="Finale" title="Finale" aria-disabled="true">✦</button>
   </nav>
   <div id="endingPopup" class="ending-popup hidden" role="dialog" aria-modal="true" aria-labelledby="endingTitle">
