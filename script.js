@@ -11,6 +11,8 @@
   let questionMusicWasPlaying = false;
   let questionMusicPreviousVolume = 0.42;
   let previousScreenWasQuestion = false;
+  // Tracks the visitor's own choice separately from the cutscene's temporary pause.
+  let musicManuallyPaused = false;
   const PROGRESS_KEY = "goldenMomentsUnlockedSections_v1";
   const sectionOrder = ["home", "gift", "letter", "memories", "secrets", "feelings", "heartwords", "message", "question", "finale"];
   const readProgress = () => {
@@ -63,6 +65,9 @@
       return;
     }
     const wasQuestionScreen = currentScreen === "question";
+    if (wasQuestionScreen && id !== "question") {
+      window.dispatchEvent(new Event("golden:question-exit"));
+    }
     screens.forEach(screen => screen.classList.toggle("active", screen === target));
     currentScreen = id;
     previousScreenWasQuestion = wasQuestionScreen;
@@ -72,12 +77,19 @@
       questionMusicWasPlaying = !!music && !music.paused;
       questionMusicPreviousVolume = music ? music.volume : 0.42;
       window.dispatchEvent(new Event("golden:question-enter"));
-      if (musicState) musicState.textContent = questionMusicWasPlaying ? "PLAYING — UNTIL YES FALLS" : "PAUSED";
-      if (musicToggle) { musicToggle.disabled = true; musicToggle.setAttribute("aria-label", "Music pauses after the YES button falls"); musicToggle.title = "Music pauses after the YES button falls"; }
+      if (musicState) musicState.textContent = questionMusicWasPlaying ? "PLAYING" : "PAUSED";
+      if (musicToggle) { musicToggle.disabled = true; musicToggle.setAttribute("aria-label", "Music controls temporarily unavailable"); musicToggle.title = "Music controls temporarily unavailable"; }
     } else if (previousScreenWasQuestion) {
+      // Restore the saved volume and always re-enable the player after the scene.
+      // If the visitor had paused music before entering, keep it paused but leave
+      // the play control available so playback can be restarted normally.
       if (music) music.volume = questionMusicPreviousVolume;
-      if (questionMusicWasPlaying && experienceStarted) playCurrentTrack();
-      else updateMusicUI();
+      if (musicToggle) musicToggle.disabled = !experienceStarted;
+      if (questionMusicWasPlaying && !musicManuallyPaused && experienceStarted) {
+        playCurrentTrack();
+      } else {
+        updateMusicUI();
+      }
       previousScreenWasQuestion = false;
     }
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -169,12 +181,33 @@
     }
     if (musicState) musicState.textContent = "LOADING";
   }
+
+  // Begin downloading track one while the password gate is still on screen.
+  // Playback still waits for the visitor's explicit welcome-button click.
+  if (music) {
+    music.preload = "auto";
+    setMusicTrack(0);
+  }
+
+  // Track two is deliberately fetched only near the end of track one.
+  let secondTrackPreloader = null;
+  let secondTrackPreloadStarted = false;
+  function preloadSecondTrackNearEnd() {
+    if (currentTrackIndex !== 0 || secondTrackPreloadStarted) return;
+    if (!music || !Number.isFinite(music.duration) || music.duration <= 0) return;
+    if (music.duration - music.currentTime > 30) return;
+    secondTrackPreloadStarted = true;
+    secondTrackPreloader = new Audio();
+    secondTrackPreloader.preload = "auto";
+    secondTrackPreloader.src = resolvedTrackUrl(musicPlaylist[1]);
+    secondTrackPreloader.load();
+  }
   function updateMusicUI() {
     const playing = !!music && !music.paused && !music.ended;
     if (musicToggle) {
       musicToggle.disabled = !experienceStarted || currentScreen === "question";
-      musicToggle.setAttribute("aria-label", currentScreen === "question" ? "Music paused for this scene" : (playing ? "Pause music" : "Play music"));
-      musicToggle.title = currentScreen === "question" ? "Music paused for this scene" : (playing ? "Pause music" : "Play music");
+      musicToggle.setAttribute("aria-label", currentScreen === "question" ? "Music controls temporarily unavailable" : (playing ? "Pause music" : "Play music"));
+      musicToggle.title = currentScreen === "question" ? "Music controls temporarily unavailable" : (playing ? "Pause music" : "Play music");
     }
     if (musicToggleIcon) musicToggleIcon.textContent = playing ? "Ⅱ" : "▶";
     if (musicState && currentScreen !== "question" && (playing || music?.paused)) musicState.textContent = playing ? "PLAYING" : (experienceStarted ? "PAUSED" : "READY");
@@ -262,7 +295,10 @@
   music?.addEventListener("pause", () => {
     stopVisualizer();
     updateMusicUI();
+    if (currentScreen === "question" && musicState) musicState.textContent = "PAUSED";
   });
+  music?.addEventListener("timeupdate", preloadSecondTrackNearEnd);
+  music?.addEventListener("loadedmetadata", preloadSecondTrackNearEnd);
   music?.addEventListener("waiting", () => {
     if (musicState) musicState.textContent = "BUFFERING";
   });
@@ -270,14 +306,26 @@
     playbackFailed(music.error || null);
   });
   music?.addEventListener("ended", () => {
-    // Advance from music.mp3 to music2.mp3, then repeat the two-track playlist.
+    // Track two should already be in the browser cache before track one ends.
+    // The normal source switch reuses that cached response.
+    if (currentTrackIndex === 0 && secondTrackPreloader) {
+      try { secondTrackPreloader.pause(); } catch {}
+    }
     setMusicTrack(currentTrackIndex + 1);
     playCurrentTrack();
   });
   musicToggle?.addEventListener("click", () => {
     if (!experienceStarted || !music || currentScreen === "question") return;
-    if (music.paused) playCurrentTrack();
-    else music.pause();
+    if (music.paused) {
+      musicManuallyPaused = false;
+      // Restore the normal player volume in case the cutscene just ended.
+      if (music.volume <= 0) music.volume = questionMusicPreviousVolume || 0.42;
+      playCurrentTrack();
+    } else {
+      musicManuallyPaused = true;
+      music.pause();
+      updateMusicUI();
+    }
   });
   window.addEventListener("resize", resizeVisualizer, { passive: true });
   document.addEventListener("visibilitychange", () => {
@@ -288,11 +336,12 @@
   function beginExperience() {
     if (experienceStarted) return;
     experienceStarted = true;
+    musicManuallyPaused = false;
     if (musicToggle) musicToggle.disabled = false;
     if (music) {
       music.volume = 0.42;
-      setMusicTrack(0);
-      // This call occurs synchronously in the exact Explore button click gesture.
+      // Track one was already requested during the password screen; this call
+      // occurs synchronously in the welcome-button click gesture for autoplay permission.
       playCurrentTrack();
     } else if (musicState) {
       musicState.textContent = "AUDIO ELEMENT MISSING";
@@ -383,21 +432,79 @@
   $("#heartwordsNext")?.addEventListener("click", () => { unlockSection("message"); go("message"); });
   $("#messageNext")?.addEventListener("click", () => { unlockSection("question"); go("question"); });
 
-  // A slower cartoon sequence: the first YES stays on the floor while the doodle
-  // walks in, reacts, leaves for a laptop, then changes NO into a second YES.
+  // Preloaded WAV effects for the question-scene cartoon. These are requested
+  // while the visitor is still exploring, so the animation does not wait for audio.
+  const questionSfxPaths = {
+    thunder: "assets/thunder.wav",
+    flap: "assets/Flap.wav", // Preserve the uploaded filename's capital F for GitHub Pages.
+    cry: "assets/cry.wav",
+    clap: "assets/clap.wav"
+  };
+  const questionSfx = Object.create(null);
+  Object.entries(questionSfxPaths).forEach(([name, path]) => {
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.src = new URL(path, document.baseURI).href;
+    audio.load();
+    questionSfx[name] = audio;
+  });
+
+  // Cartoon sequence: the first YES falls, the doodle walks in, cries, fetches
+  // the laptop, types, repairs NO, then lets the visitor choose either YES.
   const yesChoice = $("#yesChoice");
   const noChoice = $("#noChoice");
   const doodleScene = $("#doodleScene");
+  const questionScreen = $("#question");
   const questionStage = $("#questionStage");
   const doodleCaption = $("#doodleCaption");
   const doodleDialogue = $("#doodleDialogue");
+  const questionHint = $("#questionHint");
   const questionResult = $("#questionResult");
   const questionContinue = $("#questionContinue");
   let questionAnswered = false;
+  let fallComplete = false;
+  let repairInProgress = false;
+  let repairComplete = false;
   let doodleTimers = [];
   let doodleIntervals = [];
+  let questionSfxStopTimers = [];
   let doodleAudioContext = null;
   let doodleAudioCompressor = null;
+
+  function playQuestionSfx(name, { loop=false, from=0, volume=1 }={}) {
+    const audio = questionSfx[name];
+    if (!audio) return null;
+    try {
+      audio.pause();
+      audio.loop = loop;
+      audio.volume = volume;
+      // Seeking is synchronous for preloaded WAVs. If metadata is not ready yet,
+      // playback still starts from the beginning once the browser can decode it.
+      if (from > 0) audio.currentTime = from;
+      else audio.currentTime = 0;
+      const promise = audio.play();
+      if (promise && typeof promise.catch === "function") {
+        promise.catch(error => console.warn(`Question sound '${name}' could not play.`, error));
+      }
+      return audio;
+    } catch (error) {
+      console.warn(`Question sound '${name}' could not start.`, error);
+      return null;
+    }
+  }
+  function stopQuestionSfx(name) {
+    const audio = questionSfx[name];
+    if (!audio) return;
+    audio.pause();
+    audio.loop = false;
+    try { audio.currentTime = 0; } catch {}
+  }
+  function stopAllQuestionSfx() {
+    Object.keys(questionSfx).forEach(stopQuestionSfx);
+    questionSfxStopTimers.forEach(clearTimeout);
+    questionSfxStopTimers = [];
+  }
+
   function getDoodleAudio() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
@@ -429,17 +536,7 @@
     osc.connect(gain); gain.connect(doodleAudioCompressor || ctx.destination);
     osc.start(start); osc.stop(start + duration + .025);
   }
-  function playButtonFall() {
-    // A soft descending wobble followed by a muted floor impact.
-    doodleTone({frequency:520,endFrequency:125,duration:.48,type:"sine",volume:.055});
-    doodleTone({frequency:92,endFrequency:48,duration:.19,type:"triangle",volume:.09,delay:.76});
-    doodleTone({frequency:58,endFrequency:42,duration:.12,type:"sine",volume:.045,delay:.83});
-  }
-  function playCryingWhimper() {
-    // Tiny cartoon sniffle/whimper, kept deliberately gentle.
-    doodleTone({frequency:470,endFrequency:350,duration:.22,type:"triangle",volume:.19});
-    doodleTone({frequency:390,endFrequency:275,duration:.28,type:"triangle",volume:.16,delay:.24});
-  }
+  // Keep the existing keyboard click sound: the user approved its current sound.
   function playKeyboardTap() {
     doodleTone({frequency:760 + Math.random()*420,endFrequency:520,duration:.035,type:"square",volume:.13});
   }
@@ -447,23 +544,60 @@
     doodleIntervals.forEach(clearInterval);
     doodleIntervals = [];
   }
+  function startFlapWalk(duration=900) {
+    const flap = () => playQuestionSfx("flap", { volume: .95 });
+    flap();
+    const interval = setInterval(flap, 280);
+    doodleIntervals.push(interval);
+    questionLater(() => {
+      clearInterval(interval);
+      doodleIntervals = doodleIntervals.filter(id => id !== interval);
+    }, duration);
+  }
+  function showQuestionHint(message) {
+    if (!questionHint) return;
+    questionHint.textContent = message;
+    questionHint.classList.add("visible");
+    const oldTimer = questionHint._hideTimer;
+    if (oldTimer) clearTimeout(oldTimer);
+    questionHint._hideTimer = setTimeout(() => questionHint.classList.remove("visible"), 2400);
+  }
   function resetQuestionScene() {
     doodleTimers.forEach(clearTimeout);
     doodleTimers = [];
     stopDoodleSounds();
+    stopAllQuestionSfx();
     questionAnswered = false;
+    fallComplete = false;
+    repairInProgress = false;
+    repairComplete = false;
+    questionScreen?.classList.remove("screen-shake");
     [questionStage, doodleScene, yesChoice, noChoice, doodleDialogue, questionContinue].forEach(el => {
       if (!el) return;
-      el.classList.remove("yes-sequence", "doodle-arrives", "doodle-crying", "doodle-mischief", "doodle-leaves", "doodle-with-laptop", "doodle-typing", "button-falls-and-stays", "hacked-to-yes", "no-chosen", "show", "crying", "mischief");
+      el.classList.remove("yes-sequence", "doodle-arrives", "doodle-crying", "doodle-mischief", "doodle-leaves", "doodle-with-laptop", "doodle-typing", "button-falls-and-stays", "fallen-clickable", "hacked-to-yes", "no-chosen", "show", "crying", "mischief");
     });
     if (yesChoice) { yesChoice.disabled = false; yesChoice.style.animation = "none"; void yesChoice.offsetWidth; yesChoice.style.animation = ""; }
     if (noChoice) { noChoice.disabled = false; noChoice.textContent = "NO"; }
     if (doodleCaption) doodleCaption.textContent = "One tiny technical adjustment...";
     if (doodleDialogue) doodleDialogue.textContent = "";
+    if (questionHint) {
+      questionHint.textContent = "";
+      questionHint.classList.remove("visible");
+      if (questionHint._hideTimer) clearTimeout(questionHint._hideTimer);
+      questionHint._hideTimer = null;
+    }
     if (questionResult) { questionResult.textContent = ""; questionResult.classList.remove("visible"); }
     questionContinue?.classList.add("hidden");
   }
   window.addEventListener("golden:question-enter", resetQuestionScene);
+  window.addEventListener("golden:question-exit", () => {
+    doodleTimers.forEach(clearTimeout);
+    doodleTimers = [];
+    stopDoodleSounds();
+    stopAllQuestionSfx();
+    questionScreen?.classList.remove("screen-shake");
+    if (questionHint?._hideTimer) clearTimeout(questionHint._hideTimer);
+  });
   function questionLater(fn, delay) { doodleTimers.push(setTimeout(fn, delay)); }
   function finishQuestionScene(message) {
     if (questionResult) {
@@ -483,65 +617,123 @@
     doodleDialogue.classList.remove("show", "crying", "mischief");
     doodleDialogue.textContent = "";
   }
+
   yesChoice?.addEventListener("click", () => {
-    if (questionAnswered) return;
+    // Once it has landed, the original YES button is intentionally still clickable
+    // only to reveal a small broken-button hint; it never records an answer.
+    if (questionAnswered) {
+      if (fallComplete && !repairComplete) showQuestionHint("That YES button is broken now — Doodie is fixing the other one!");
+      else if (repairComplete) showQuestionHint("That one's still broken. Try the repaired YES button!");
+      return;
+    }
     questionAnswered = true;
-    playButtonFall();
+    repairInProgress = false;
+    playQuestionSfx("thunder", { volume: 1 });
+    questionScreen?.classList.remove("screen-shake");
+    void questionScreen?.offsetWidth;
+    questionScreen?.classList.add("screen-shake");
     questionStage?.classList.add("yes-sequence");
     yesChoice.classList.add("button-falls-and-stays");
-    // The fallen YES remains visible as a separate, disabled button on the floor.
     yesChoice.disabled = true;
-    // Pause exactly when the 1-second fall animation has finished, not on screen entry.
+
+    // The music continues during the fall, then pauses exactly on the landing.
     questionLater(() => {
       if (currentScreen !== "question") return;
       if (music) { music.pause(); music.volume = 0; }
       stopVisualizer();
-      if (musicState) musicState.textContent = "PAUSED FOR THIS SCENE";
+      if (musicState) musicState.textContent = "PAUSED";
+      fallComplete = true;
+      yesChoice.disabled = false;
+      yesChoice.classList.add("fallen-clickable");
     }, 1000);
+    questionLater(() => questionScreen?.classList.remove("screen-shake"), 1050);
+
+    // Walk in with one flap sound for each animated step.
     questionLater(() => {
-      doodleScene?.classList.add("doodle-arrives", "doodle-crying");
+      if (currentScreen !== "question") return;
+      doodleScene?.classList.add("doodle-arrives");
+      startFlapWalk(880);
+    }, 1030);
+
+    // He notices the broken button only after finishing the short walk, then cries.
+    questionLater(() => {
+      if (currentScreen !== "question") return;
+      doodleScene?.classList.add("doodle-crying");
       sayDoodle("how did it fall T-T!!..... too much pain these days :(", "crying");
-      playCryingWhimper();
-      doodleIntervals.push(setInterval(playCryingWhimper, 900));
-    }, 1000);
+      playQuestionSfx("cry", { loop: true, volume: .98 });
+      questionLater(() => stopQuestionSfx("cry"), 3000);
+    }, 1910);
+
+    // Give the crying line three seconds, then a reassuring two-second reply.
     questionLater(() => {
-      stopDoodleSounds();
+      stopQuestionSfx("cry");
       sayDoodle("don't worry, I gotchu.... hehe", "mischief");
       doodleScene?.classList.remove("doodle-crying");
       doodleScene?.classList.add("doodle-mischief");
-    }, 4000);
+    }, 4910);
+
+    // He walks out to fetch the laptop, then walks back in carrying it.
     questionLater(() => {
       doodleScene?.classList.add("doodle-leaves");
       if (doodleDialogue) doodleDialogue.classList.remove("show");
-    }, 6000);
+      startFlapWalk(820);
+    }, 6910);
     questionLater(() => {
       doodleScene?.classList.remove("doodle-leaves");
       doodleScene?.classList.add("doodle-with-laptop");
+      startFlapWalk(880);
+      if (doodleCaption) doodleCaption.textContent = "*sneaky keyboard noises*";
+    }, 7780);
+
+    // Typing is left as the existing synthesized keyboard click, with enough
+    // time to read the scene before the repair happens.
+    questionLater(() => {
+      if (currentScreen !== "question") return;
+      repairInProgress = true;
+      doodleScene?.classList.add("doodle-typing", "doodle-mischief");
       playKeyboardTap();
       doodleIntervals.push(setInterval(playKeyboardTap, 115));
-      if (doodleCaption) doodleCaption.textContent = "*sneaky keyboard noises*";
-    }, 6900);
-    questionLater(() => doodleScene?.classList.add("doodle-typing"), 7600);
+    }, 8700);
+
+    // Repair happens after a deliberate typing beat. Clap WAV replaces typing here.
     questionLater(() => {
       stopDoodleSounds();
+      repairInProgress = false;
+      repairComplete = true;
+      playQuestionSfx("clap", { from: 1.0, volume: 1 });
+      const clapStopTimer = setTimeout(() => stopQuestionSfx("clap"), 3200);
+      questionSfxStopTimers.push(clapStopTimer);
       if (noChoice) {
         noChoice.classList.add("hacked-to-yes");
         noChoice.textContent = "YES ♡";
-        noChoice.disabled = false;
+        noChoice.disabled = true;
       }
       doodleScene?.classList.remove("doodle-typing");
       sayDoodle("I fixed it for you :)", "mischief");
-      questionLater(hideDoodleDialogue, 10800);
-    }, 8800);
+      questionLater(() => {
+        sayDoodle("Now you can continue with your option.", "mischief");
+        if (noChoice) noChoice.disabled = false;
+      }, 2000);
+      questionLater(hideDoodleDialogue, 5000);
+    }, 11900);
   });
+
   noChoice?.addEventListener("click", () => {
     if (noChoice.classList.contains("hacked-to-yes")) {
+      if (noChoice.disabled) return;
       noChoice.disabled = true;
       hideDoodleDialogue();
       finishQuestionScene("Damnn, Dev will become water at this point : ))");
       return;
     }
-    if (questionAnswered) return;
+    if (repairInProgress) {
+      showQuestionHint("Wait for Doodie to do something... he's working on it!");
+      return;
+    }
+    if (questionAnswered) {
+      showQuestionHint("Doodie is still on his way — give him a moment!");
+      return;
+    }
     questionAnswered = true;
     noChoice.classList.add("no-chosen");
     if (yesChoice) yesChoice.disabled = true;

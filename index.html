@@ -22,7 +22,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=final2027">
+  <!-- Warm the first song and short scene sounds while the password gate is visible. -->
+  <link rel="preload" as="audio" href="assets/music.mp3" type="audio/mpeg">
+  <link rel="preload" as="audio" href="assets/thunder.wav" type="audio/wav">
+  <link rel="preload" as="audio" href="assets/Flap.wav" type="audio/wav">
+  <link rel="preload" as="audio" href="assets/cry.wav" type="audio/wav">
+  <link rel="preload" as="audio" href="assets/clap.wav" type="audio/wav">
+  <link rel="stylesheet" href="style.css?v=final2027-audio2">
 </head>
 <body>
   <div id="passwordGate" class="password-gate" role="dialog" aria-modal="true" aria-labelledby="passwordTitle">
@@ -53,7 +59,7 @@
 
   <header class="topbar">
     <a class="brand" href="#home" aria-label="Golden Moments home"><span>✦</span> GOLDEN MOMENTS</a>
-    <audio id="backgroundMusic" preload="none" playsinline hidden></audio>
+    <audio id="backgroundMusic" preload="auto" playsinline hidden></audio>
   </header>
 
   <main>
@@ -236,6 +242,7 @@
           </svg>
           <p class="doodle-caption" id="doodleCaption">One tiny technical adjustment...</p>
         </div>
+        <p class="question-hint" id="questionHint" role="status" aria-live="polite"></p>
         <p class="question-result" id="questionResult" role="status" aria-live="polite"></p>
         <button class="gold-button question-continue hidden" id="questionContinue" type="button">Continue to the final surprise ↗</button>
       </div>
@@ -306,6 +313,6 @@
     </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="script.js?v=final2027"></script>
+  <script src="script.js?v=final2027-audio2"></script>
 </body>
 </html>
